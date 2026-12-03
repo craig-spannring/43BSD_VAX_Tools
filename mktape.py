@@ -23,22 +23,23 @@ def _parse_args(cmdline):
                 "distribution.  BLOCKSIZE will default to 10240 "
                 "if ommitted."))
 
-    bsd43_files = [("stand",        512), # tape file 0 - stand alone utilities and boot
-                   ("miniroot",   10240), # tape file 1 - minimal root filesystem
-                   ("rootdump",   10240), # tape file 2 - A backup dump of / (root) 
-                   ("usr.tar",    10240), # tape file 3 - /usr filesystem 
-                   ("srcsys.tar", 10240), # tape file 4 - kernel source code, mounts on /usr/src/sys
-                   ("src.tar",    10240)] # tape file 5 - user space soruce, mounts on /usr/src
+    bsd43_files = [("stand",        512),  # tape file 0 - stand alone utilities and boot
+                   ("miniroot",   10240),  # tape file 1 - minimal root filesystem
+                   ("rootdump",   10240),  # tape file 2 - A backup dump of / (root) 
+                   ("usr.tar",    10240),  # tape file 3 - /usr filesystem 
+                   ("srcsys.tar", 10240),  # tape file 4 - kernel source code, mounts on /usr/src/sys
+                   ("src.tar",    10240)]  # tape file 5 - user space soruce, mounts on /usr/src
 
     def _writable_file(fname):
-        path = Path(fname).absolute()
+        path = Path(fname).expanduser().absolute()
         if path.is_file():
             if not os.access(path, os.W_OK):
                 p.error(f"File is not writable: {fname}")
         else:
             if path.parent.is_dir() and (not os.access(path.parent, os.W_OK)):
                 p.error(f"Directory is not writable: {path.parent}")
-        return '-' if fname == '-' else path
+        result = '-' if fname == '-' else path
+        return result
 
     def _item(s):
         fname, blocksize = s.split("//", 1) if "//" in s else (s, "10240")
@@ -48,7 +49,8 @@ def _parse_args(cmdline):
             p.error(f"File does not exist: {fname}")
         return (Path(fname).absolute(), int(blocksize))
 
-    p.add_argument('-o', '--output', type=_writable_file, default='-',
+    p.add_argument('-o', '--output', dest='output_fname', 
+                   type=_writable_file, default='-',
                    help="output file (default: stdout)")
     p.add_argument(
         "--43bsd",
@@ -68,16 +70,12 @@ def _parse_args(cmdline):
     if args.bsd43 and args.items:
         p.error("--43bsd cannot be used with a list of items")
 
-    if not (args.bsd43 or args.items):
+    if args.bsd43:
         args.items = bsd43_files
 
     for fname, blocksize in bsd43_files:
         if not Path(fname).is_file():
             p.error(f"File does not exist: {fname}")
-
-    args.output = (sys.stdout.buffer
-                   if args.output is None
-                   else open(args.output, "wb"))
 
     return args
 
@@ -106,14 +104,20 @@ def end_file(output):
 
 
 def _main(args):
+    output = (sys.stdout.buffer
+              if args.output_fname == '-'
+              else open(args.output_fname, "wb"))
+
     try:
+        end_file(output)
         for filename, blocksize in args.items:
-            add_file(args.output, filename, blocksize)
-            end_file(args.output)
-        end_file(args.output)
+            add_file(output, filename, blocksize)
+            end_file(output)
+        end_file(output)
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 1
+    output.flush()
     return 0
 
 
