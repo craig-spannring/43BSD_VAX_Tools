@@ -42,6 +42,8 @@ def _parse_args(cmdline):
         return result
 
     def _item(s):
+        if len(s.split("//")) > 2:
+            p.error(f"Only one block size is permitted : {s}")
         fname, blocksize = s.split("//", 1) if "//" in s else (s, "10240")
         if not blocksize.isnumeric():
             p.error(f"Block size must be an integer: {blocksize}")
@@ -73,9 +75,11 @@ def _parse_args(cmdline):
     if args.bsd43:
         args.items = bsd43_files
 
-    for fname, blocksize in bsd43_files:
+    for fname, blocksize in args.items:
         if not Path(fname).is_file():
             p.error(f"File does not exist: {fname}")
+        if blocksize < 16: 
+            p.error(f"blocksize too small: {fname}//{blocksize")
 
     return args
 
