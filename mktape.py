@@ -79,7 +79,7 @@ def _parse_args(cmdline):
         if not Path(fname).is_file():
             p.error(f"File does not exist: {fname}")
         if blocksize < 16: 
-            p.error(f"blocksize too small: {fname}//{blocksize")
+            p.error(f"blocksize too small: {fname}//{blocksize}")
 
     return args
 
