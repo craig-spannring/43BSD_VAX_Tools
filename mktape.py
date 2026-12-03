@@ -1,19 +1,88 @@
 #!/usr/bin/env python3
+"""
+Write files to a virtual mag tape in format used by the 43BSD distribution.
 
+Based on mkdisttap.pl
+ftp://ftp.mrynet.com/pub/os/PUPS/PDP-11/Boot_Images/2.11_on_Simh/211bsd/mkdisttap.pl
+
+Based on the maketape.c program and maketape.data.
+"""
+
+import argparse
+import os
 import struct
 import sys
-
-# Based on mkdisttap.pl
-# ftp://ftp.mrynet.com/pub/os/PUPS/PDP-11/Boot_Images/2.11_on_Simh/211bsd/mkdisttap.pl
-#
-# Based on the maketape.c program and maketape.data.
+from pathlib import Path
 
 
-def end_file():
-    sys.stdout.buffer.write(b"\x00\x00\x00\x00")
+def _parse_args(cmdline):
+    p = argparse.ArgumentParser(
+        description=("Create a tape image from the 43BSD distribution "
+                     "files or a list of files."),
+        epilog=("If no files are specified, the standard 43BSD "
+                "distribution.  BLOCKSIZE will default to 10240 "
+                "if ommitted."))
+
+    bsd43_files = [("stand",        512),
+                   ("miniroot",   10240),
+                   ("rootdump",   10240),
+                   ("usr.tar",    10240),
+                   ("srcsys.tar", 10240),
+                   ("src.tar",    10240)]
+
+    def _writable_file(fname):
+        path = Path(fname).absolute()
+        if path.is_file():
+            if not os.access(path, os.W_OK):
+                p.error(f"File is not writable: {fname}")
+        else:
+            if path.parent.is_dir() and (not os.access(path.parent, os.W_OK)):
+                p.error(f"Directory is not writable: {path.parent}")
+        return '-' if fname == '-' else path
+
+    def _item(s):
+        fname, blocksize = s.split("//", 1) if "//" in s else (s, "10240")
+        if not blocksize.isnumeric():
+            p.error(f"Block size must be an integer: {blocksize}")
+        if not Path(fname).is_file():
+            p.error(f"File does not exist: {fname}")
+        return (Path(fname).absolute(), int(blocksize))
+
+    p.add_argument('-o', '--output', type=_writable_file, default='-',
+                   help="output file (default: stdout)")
+    p.add_argument(
+        "--43bsd",
+        dest="bsd43",
+        action="store_true",
+        help="use the standard 4.3 BSD distribution file set",
+    )
+    p.add_argument(
+        "items",
+        nargs="*",
+        type=_item,
+        metavar="FILE[//BLOCKSIZE]",
+        help="filename, optionally followed by // and a block size")
+
+    args = p.parse_args(cmdline[1:])
+
+    if args.bsd43 and args.items:
+        p.error("--43bsd cannot be used with a list of items")
+
+    if not (args.bsd43 or args.items):
+        args.items = bsd43_files
+
+    for fname, blocksize in bsd43_files:
+        if not Path(fname).is_file():
+            p.error(f"File does not exist: {fname}")
+
+    args.output = (sys.stdout.buffer
+                   if args.output is None
+                   else open(args.output, "wb"))
+
+    return args
 
 
-def add_file(filename, blocksize):
+def add_file(output, filename, blocksize):
     try:
         with open(filename, "rb") as file:
             while True:
@@ -25,37 +94,27 @@ def add_file(filename, blocksize):
                     block += b"\x00" * (blocksize - len(block))
 
                 length = struct.pack("<I", len(block))
-                sys.stdout.buffer.write(length)
-                sys.stdout.buffer.write(block)
-                sys.stdout.buffer.write(length)
+                output.write(length)
+                output.write(block)
+                output.write(length)
     except OSError as error:
         raise RuntimeError(f"Can't open {filename}: {error.strerror}") from error
 
 
-def _parse_args(args):
-    pass
+def end_file(output):
+    output.write(b"\x00\x00\x00\x00")
 
 
 def _main(args):
     try:
-        add_file("stand", 512)
-        end_file()
-        add_file("miniroot", 10240)
-        end_file()
-        add_file("rootdump", 10240)
-        end_file()
-        add_file("usr.tar", 10240)
-        end_file()
-        add_file("srcsys.tar", 10240)
-        end_file()
-        add_file("src.tar", 10240)
-        end_file()
-        end_file()
+        for filename, blocksize in args.items:
+            add_file(args.output, filename, blocksize)
+            end_file(args.output)
+        end_file(args.output)
     except RuntimeError as error:
         print(error, file=sys.stderr)
         return 1
     return 0
 
-
 if __name__ == "__main__":
-    sys.exit(_main(_parse_args(sys.argv[1:])))
+    sys.exit(_main(_parse_args(sys.argv)))
