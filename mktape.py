@@ -23,12 +23,12 @@ def _parse_args(cmdline):
                 "distribution.  BLOCKSIZE will default to 10240 "
                 "if ommitted."))
 
-    bsd43_files = [("stand",        512),
-                   ("miniroot",   10240),
-                   ("rootdump",   10240),
-                   ("usr.tar",    10240),
-                   ("srcsys.tar", 10240),
-                   ("src.tar",    10240)]
+    bsd43_files = [("stand",        512), # tape file 0 - stand alone utilities and boot
+                   ("miniroot",   10240), # tape file 1 - minimal root filesystem
+                   ("rootdump",   10240), # tape file 2 - A backup dump of / (root) 
+                   ("usr.tar",    10240), # tape file 3 - /usr filesystem 
+                   ("srcsys.tar", 10240), # tape file 4 - kernel source code, mounts on /usr/src/sys
+                   ("src.tar",    10240)] # tape file 5 - user space soruce, mounts on /usr/src
 
     def _writable_file(fname):
         path = Path(fname).absolute()
