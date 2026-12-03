@@ -32,20 +32,30 @@ def add_file(filename, blocksize):
         raise RuntimeError(f"Can't open {filename}: {error.strerror}") from error
 
 
-try:
-    add_file("stand", 512)
-    end_file()
-    add_file("miniroot", 10240)
-    end_file()
-    add_file("rootdump", 10240)
-    end_file()
-    add_file("usr.tar", 10240)
-    end_file()
-    add_file("srcsys.tar", 10240)
-    end_file()
-    add_file("src.tar", 10240)
-    end_file()
-    end_file()
-except RuntimeError as error:
-    print(error, file=sys.stderr)
-    sys.exit(1)
+def _parse_args(args):
+    pass
+
+
+def _main(args):
+    try:
+        add_file("stand", 512)
+        end_file()
+        add_file("miniroot", 10240)
+        end_file()
+        add_file("rootdump", 10240)
+        end_file()
+        add_file("usr.tar", 10240)
+        end_file()
+        add_file("srcsys.tar", 10240)
+        end_file()
+        add_file("src.tar", 10240)
+        end_file()
+        end_file()
+    except RuntimeError as error:
+        print(error, file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(_main(_parse_args(sys.argv[1:])))
